@@ -46,3 +46,20 @@ function getAlphabet() {
 function getInitialNode() {
   return state.nodes.find(n => n.isInitial) || state.nodes[0] || null;
 }
+
+function publishSimulationUpdate(activeNodeIds, lastSymbol = '', action = 'update') {
+  const activeStates = Array.from(activeNodeIds, id => {
+    const node = state.nodes.find(item => item.id === id);
+    return { id, label: node?.label || id };
+  });
+
+  window.dispatchEvent(new CustomEvent(SIMULATION_UPDATE_EVENT, {
+    detail: {
+      activeStates,
+      consumedSymbols: state.sim.tokens.slice(0, state.sim.index),
+      lastSymbol,
+      status: state.sim.status,
+      action
+    }
+  }));
+}

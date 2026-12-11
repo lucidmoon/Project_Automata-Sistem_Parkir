@@ -1,98 +1,151 @@
 (function () {
-function createParkingScene(state, el) {
-  function syncParkingSceneWithState(activeIds, lastSymbol, isMidTransition) {
-    const nodeMap = new Map(state.nodes.map(n => [n.id, n]));
-    const labels = Array.from(activeIds).map(id => nodeMap.get(id)?.label || id);
-    const idsArr = Array.from(activeIds);
+function createParkingScene(el) {
+  const scene = {
+    motoX: 0.09,
+    targetMotoX: 0.09,
+    wheelAngle: 0,
+    tilt: 0,
+    inGateAngle: 0,
+    targetInGate: 0,
+    outGateAngle: 0,
+    targetOutGate: 0,
+    ticketDispenseTimer: 0,
+    laserScanTimer: 0,
+    payFlashTimer: 0,
+    payMethod: '',
+    rejectShakeTimer: 0,
+    hasTicket: false,
+    qrScanned: false,
+    isPaid: false
+  };
+  const sceneHistory = [];
+  let isVisible = true;
+  let frameScheduled = false;
+  window.addEventListener(SIMULATION_UPDATE_EVENT, event => {
+    const snapshot = event.detail;
+    if (snapshot.action === 'checkpoint') {
+      sceneHistory.push({
+        motoX: scene.motoX,
+        targetMotoX: scene.targetMotoX,
+        targetInGate: scene.targetInGate,
+        targetOutGate: scene.targetOutGate,
+        payMethod: scene.payMethod,
+        hasTicket: scene.hasTicket,
+        qrScanned: scene.qrScanned,
+        isPaid: scene.isPaid
+      });
+      return;
+    }
+    if (snapshot.action === 'reset') sceneHistory.length = 0;
+    if (snapshot.action === 'restore') {
+      const previousScene = sceneHistory.pop();
+      if (previousScene) Object.assign(scene, previousScene);
+    }
+    syncParkingSceneWithState(snapshot);
+  });
+
+  function syncParkingSceneWithState(snapshot) {
+    const activeStates = snapshot.activeStates;
+    const nodeMap = new Map(activeStates.map(node => [node.id, node]));
+    const labels = activeStates.map(node => node.label || node.id);
+    const idsArr = activeStates.map(node => node.id);
+    const lastSymbol = snapshot.lastSymbol;
 
     // Deteksi kondisi berdasarkan state aktif / label
     const hasId = key => idsArr.includes(key) || labels.some(l => l.toLowerCase().includes(key.toLowerCase()));
 
     if (lastSymbol === 'bayar_2000') {
-      state.scene.payMethod = 'cash';
-      state.scene.payFlashTimer = 1.0;
+      scene.payMethod = 'cash';
+      scene.payFlashTimer = 1.0;
     } else if (lastSymbol === 'tap_kartu') {
-      state.scene.payMethod = 'tap';
-      state.scene.payFlashTimer = 1.0;
+      scene.payMethod = 'tap';
+      scene.payFlashTimer = 1.0;
     }
 
     if (lastSymbol === 'ambil_karcis') {
-      state.scene.ticketDispenseTimer = 1.0;
+      scene.ticketDispenseTimer = 1.0;
     }
     if (lastSymbol === 'scan_qr') {
-      state.scene.laserScanTimer = 1.0;
+      scene.laserScanTimer = 1.0;
+    }
+    if (lastSymbol !== 'bayar_2000' && lastSymbol !== 'tap_kartu') {
+      const previousPayment = snapshot.consumedSymbols.slice().reverse().find(
+        symbol => symbol === 'bayar_2000' || symbol === 'tap_kartu'
+      );
+      if (previousPayment) scene.payMethod = previousPayment === 'tap_kartu' ? 'tap' : 'cash';
     }
 
     // Pemetaan posisi motor, status palang, dan status karcis/pembayaran
     let narration = '';
     if (hasId('q7') || hasId('KeluarSelesai')) {
-      state.scene.targetMotoX = 0.91;
-      state.scene.targetInGate = 0;
-      state.scene.targetOutGate = -Math.PI / 2;
-      state.scene.hasTicket = true;
-      state.scene.qrScanned = true;
-      state.scene.isPaid = true;
+      scene.targetMotoX = 0.91;
+      scene.targetInGate = 0;
+      scene.targetOutGate = -Math.PI / 2;
+      scene.hasTicket = true;
+      scene.qrScanned = true;
+      scene.isPaid = true;
       narration = 'Verifikasi QR & pembayaran sukses! Palang keluar terbuka & motor keluar gedung (DITERIMA).';
     } else if (hasId('q6') || hasId('Terverifikasi')) {
-      state.scene.targetMotoX = 0.72;
-      state.scene.targetInGate = 0;
-      state.scene.targetOutGate = -Math.PI / 2;
-      state.scene.hasTicket = true;
-      state.scene.qrScanned = true;
-      state.scene.isPaid = true;
+      scene.targetMotoX = 0.72;
+      scene.targetInGate = 0;
+      scene.targetOutGate = -Math.PI / 2;
+      scene.hasTicket = true;
+      scene.qrScanned = true;
+      scene.isPaid = true;
       narration = 'QR Valid & Lunas Rp 2.000! Transisi-ε membuka palang keluar otomatis...';
     } else if (hasId('q4') || hasId('QRValid')) {
-      state.scene.targetMotoX = 0.71;
-      state.scene.targetInGate = 0;
-      state.scene.targetOutGate = 0;
-      state.scene.hasTicket = true;
-      state.scene.qrScanned = true;
-      state.scene.isPaid = false;
+      scene.targetMotoX = 0.71;
+      scene.targetInGate = 0;
+      scene.targetOutGate = 0;
+      scene.hasTicket = true;
+      scene.qrScanned = true;
+      scene.isPaid = false;
       narration = 'Karcis QR ter-scan valid! Silakan bayar Rp 2.000 tunai atau tap kartu.';
     } else if (hasId('q5') || hasId('Lunas')) {
-      state.scene.targetMotoX = 0.71;
-      state.scene.targetInGate = 0;
-      state.scene.targetOutGate = 0;
-      state.scene.hasTicket = true;
-      state.scene.qrScanned = false;
-      state.scene.isPaid = true;
+      scene.targetMotoX = 0.71;
+      scene.targetInGate = 0;
+      scene.targetOutGate = 0;
+      scene.hasTicket = true;
+      scene.qrScanned = false;
+      scene.isPaid = true;
       narration = 'Pembayaran Rp 2.000 diterima! Silakan scan karcis QR code untuk membuka palang.';
     } else if (hasId('q3') || hasId('AntreKeluar')) {
-      state.scene.targetMotoX = 0.71;
-      state.scene.targetInGate = 0;
-      state.scene.targetOutGate = 0;
-      state.scene.hasTicket = true;
-      state.scene.qrScanned = false;
-      state.scene.isPaid = false;
+      scene.targetMotoX = 0.71;
+      scene.targetInGate = 0;
+      scene.targetOutGate = 0;
+      scene.hasTicket = true;
+      scene.qrScanned = false;
+      scene.isPaid = false;
       narration = 'Motor di gerbang keluar. Bebas lakukan scan_qr dulu atau bayar_2000 / tap_kartu dulu!';
     } else if (hasId('q2') || hasId('Terparkir')) {
-      state.scene.targetMotoX = 0.49;
-      state.scene.targetInGate = 0;
-      state.scene.targetOutGate = 0;
-      state.scene.hasTicket = true;
-      state.scene.qrScanned = false;
-      state.scene.isPaid = false;
+      scene.targetMotoX = 0.49;
+      scene.targetInGate = 0;
+      scene.targetOutGate = 0;
+      scene.hasTicket = true;
+      scene.qrScanned = false;
+      scene.isPaid = false;
       narration = 'Motor terparkir aman di Slot A-01 (palang masuk otomatis menutup via ε).';
     } else if (hasId('q1') || hasId('CetakQR')) {
-      state.scene.targetMotoX = 0.25;
-      state.scene.targetInGate = -Math.PI / 2;
-      state.scene.targetOutGate = 0;
-      state.scene.hasTicket = true;
-      state.scene.qrScanned = false;
-      state.scene.isPaid = false;
+      scene.targetMotoX = 0.25;
+      scene.targetInGate = -Math.PI / 2;
+      scene.targetOutGate = 0;
+      scene.hasTicket = true;
+      scene.qrScanned = false;
+      scene.isPaid = false;
       narration = 'Karcis kertas QR dicetak! Palang masuk terangkat menuju area parkir...';
     } else {
-      state.scene.targetMotoX = 0.09;
-      state.scene.targetInGate = 0;
-      state.scene.targetOutGate = 0;
-      state.scene.hasTicket = false;
-      state.scene.qrScanned = false;
-      state.scene.isPaid = false;
-      state.scene.payMethod = '';
+      scene.targetMotoX = 0.09;
+      scene.targetInGate = 0;
+      scene.targetOutGate = 0;
+      scene.hasTicket = false;
+      scene.qrScanned = false;
+      scene.isPaid = false;
+      scene.payMethod = '';
       narration = 'Motor di luar gedung. Tekan ambil_karcis di dispenser masuk.';
     }
 
-    if (state.sim.status === 'REJECTED') {
+    if (snapshot.status === 'REJECTED') {
+      scene.rejectShakeTimer = 0.85;
       narration = `Aksi ditolak (${lastSymbol || 'belum lengkap'})! Palang tetap terkunci rapat.`;
     }
 
@@ -101,15 +154,15 @@ function createParkingScene(state, el) {
     el.sceneStateChip.textContent = `State: ${stateText}`;
     el.sceneNarration.textContent = narration;
 
-    const inOpen = state.scene.targetInGate < -0.3 ? 'BUKA' : 'TUTUP';
-    const outOpen = state.scene.targetOutGate < -0.3 ? 'BUKA' : 'TUTUP';
+    const inOpen = scene.targetInGate < -0.3 ? 'BUKA' : 'TUTUP';
+    const outOpen = scene.targetOutGate < -0.3 ? 'BUKA' : 'TUTUP';
     el.sceneGateInfo.textContent = `Masuk: ${inOpen} | Keluar: ${outOpen}`;
 
     updateArtifactCardsUI();
   }
 
   function updateArtifactCardsUI() {
-    const s = state.scene;
+    const s = scene;
 
     // 1. Kartu Karcis QR Code
     el.cardQr.className = 'artifact-card';
@@ -172,12 +225,21 @@ function createParkingScene(state, el) {
   }
 
   let lastFrameTime = performance.now();
+  function scheduleRender() {
+    if (!isVisible || frameScheduled) return;
+    frameScheduled = true;
+    requestAnimationFrame(renderParkingLoop);
+  }
+
   function renderParkingLoop(now) {
+    frameScheduled = false;
+    if (!isVisible) return;
+
     const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
     lastFrameTime = now;
 
     resizeParkingCanvas();
-    const s = state.scene;
+    const s = scene;
 
     // Interpolasi halus posisi motor & sudut palang parkir
     const dx = s.targetMotoX - s.motoX;
@@ -194,7 +256,7 @@ function createParkingScene(state, el) {
     if (s.rejectShakeTimer > 0) s.rejectShakeTimer = Math.max(0, s.rejectShakeTimer - dt);
 
     drawParkingScene(now);
-    requestAnimationFrame(renderParkingLoop);
+    scheduleRender();
   }
 
   function drawParkingScene(now) {
@@ -204,7 +266,7 @@ function createParkingScene(state, el) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const W = canvas.width / dpr;
     const H = canvas.height / dpr;
-    const s = state.scene;
+    const s = scene;
 
     ctx.save();
     ctx.scale(dpr, dpr);
@@ -499,7 +561,19 @@ function createParkingScene(state, el) {
     ctx.restore();
   }
 
-  return { syncParkingSceneWithState, renderParkingLoop };
+  function setVisible(visible) {
+    isVisible = Boolean(visible);
+    if (isVisible) {
+      lastFrameTime = performance.now();
+      scheduleRender();
+    }
+  }
+
+  function start() {
+    scheduleRender();
+  }
+
+  return { setVisible, start };
 }
 
 window.ParkingScene = { createParkingScene };

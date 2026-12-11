@@ -240,3 +240,13 @@ window.addEventListener('keydown', e => {
   else if (key === 't') setTool('add-transition');
   else if (key === 'd') setTool('delete');
 });
+
+const parkingSceneToggle = $('toggle-parking-scene');
+if (parkingSceneToggle) {
+  parkingSceneToggle.addEventListener('change', () => {
+    const visible = parkingSceneToggle.checked;
+    $('parking-scene-column').hidden = !visible;
+    $('split-workspace').classList.toggle('parking-scene-hidden', !visible);
+    if (parkingScene) parkingScene.setVisible(visible);
+  });
+}

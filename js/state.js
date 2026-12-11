@@ -29,25 +29,5 @@ const state = {
   subset: {
     table: null,
     backupNfa: null
-  },
-
-  // State visualisasi adegan parkir (kanan)
-  scene: {
-    motoX: 0.09,         // rasio posisi X (0.09 = luar, 0.25 = gerbang masuk, 0.50 = slot parkir, 0.72 = gerbang keluar, 0.92 = keluar gedung)
-    targetMotoX: 0.09,
-    wheelAngle: 0,
-    tilt: 0,
-    inGateAngle: 0,      // 0 = tertutup horizontal, -Math.PI/2 = terbuka vertikal
-    targetInGate: 0,
-    outGateAngle: 0,
-    targetOutGate: 0,
-    ticketDispenseTimer: 0,
-    laserScanTimer: 0,
-    payFlashTimer: 0,
-    payMethod: '',       // 'cash' | 'tap' | ''
-    rejectShakeTimer: 0,
-    hasTicket: false,
-    qrScanned: false,
-    isPaid: false
   }
 };

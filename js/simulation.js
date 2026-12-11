@@ -37,7 +37,7 @@ function resetSimulation() {
     state.sim.status = 'REJECTED';
     updateSimUI();
     renderGraph();
-    parkingScene.syncParkingSceneWithState(new Set(), '', false);
+    publishSimulationUpdate(new Set(), '', 'reset');
     return;
   }
 
@@ -53,7 +53,7 @@ function resetSimulation() {
 
   updateSimUI();
   renderGraph();
-  parkingScene.syncParkingSceneWithState(closure, '', false);
+  publishSimulationUpdate(closure, '', 'reset');
 }
 
 function stepForward() {
@@ -76,18 +76,9 @@ function stepForward() {
   state.sim.history.push({
     index: state.sim.index,
     activeNodeIds: new Set(prevIds),
-    status: state.sim.status,
-    sceneSnap: {
-      motoX: state.scene.motoX,
-      targetMotoX: state.scene.targetMotoX,
-      targetInGate: state.scene.targetInGate,
-      targetOutGate: state.scene.targetOutGate,
-      payMethod: state.scene.payMethod,
-      hasTicket: state.scene.hasTicket,
-      qrScanned: state.scene.qrScanned,
-      isPaid: state.scene.isPaid
-    }
+    status: state.sim.status
   });
+  publishSimulationUpdate(prevIds, '', 'checkpoint');
 
   // Cari semua transisi NFA yang cocok dengan symbol pada himpunan state aktif
   const matchedEdges = [];
@@ -104,12 +95,11 @@ function stepForward() {
   // Jika tidak ada transisi yang cocok -> REJECTED (node bergetar & palang tetap tertutup)
   if (directTargetIds.size === 0) {
     state.sim.status = 'REJECTED';
-    state.scene.rejectShakeTimer = 0.85;
     stopPlayback();
     updateSimUI();
     renderGraph();
     triggerRejectRipple(prevIds, gen);
-    parkingScene.syncParkingSceneWithState(prevIds, symbol, false);
+    publishSimulationUpdate(prevIds, symbol);
     return;
   }
 
@@ -119,21 +109,13 @@ function stepForward() {
   state.sim.status = 'RUNNING';
   updateSimUI();
   renderGraph();
-  parkingScene.syncParkingSceneWithState(directTargetIds, symbol, true);
+  publishSimulationUpdate(directTargetIds, symbol);
 
   animateWaterBatch(matchedEdges, symbol, '#38bdf8', '#0ea5e9', gen, () => {
     if (gen !== animGeneration) return;
 
     // Fase 2: Gelombang ε-closure otomatis (aliran air ungu) jika ada transisi-ε
     if (epsEdges.length > 0) {
-      // Efek animasi palang terbuka sesaat sebelum motor masuk/keluar via ε
-      if (directTargetIds.has('q1')) {
-        state.scene.targetInGate = -Math.PI / 2;
-      }
-      if (directTargetIds.has('q6')) {
-        state.scene.targetOutGate = -Math.PI / 2;
-      }
-
       animateWaterBatch(epsEdges, EPS, '#c4b5fd', '#8b5cf6', gen, () => {
         if (gen !== animGeneration) return;
         state.sim.activeNodeIds = finalClosedIds;
@@ -154,7 +136,7 @@ function completeStepAfterClosure(closedIds, lastSymbol, gen) {
     state.sim.status = 'RUNNING';
     updateSimUI();
     renderGraph();
-    parkingScene.syncParkingSceneWithState(closedIds, lastSymbol, false);
+    publishSimulationUpdate(closedIds, lastSymbol);
     scheduleNextAutoPlay(gen);
   }
 }
@@ -163,13 +145,12 @@ function finalizeEndOfTape(closedIds = state.sim.activeNodeIds, gen = animGenera
   const isAccepted = Array.from(closedIds).some(id => state.nodes.find(n => n.id === id)?.isAccept);
   state.sim.status = isAccepted ? 'ACCEPTED' : 'REJECTED';
   if (!isAccepted) {
-    state.scene.rejectShakeTimer = 0.85;
     triggerRejectRipple(closedIds, gen);
   }
   stopPlayback();
   updateSimUI();
   renderGraph();
-  parkingScene.syncParkingSceneWithState(closedIds, '', false);
+  publishSimulationUpdate(closedIds);
 }
 
 function stepBackward() {
@@ -181,13 +162,10 @@ function stepBackward() {
   state.sim.index = snap.index;
   state.sim.activeNodeIds = snap.activeNodeIds;
   state.sim.status = snap.status;
-  if (snap.sceneSnap) {
-    Object.assign(state.scene, snap.sceneSnap);
-  }
 
   updateSimUI();
   renderGraph();
-  parkingScene.syncParkingSceneWithState(state.sim.activeNodeIds, '', false);
+  publishSimulationUpdate(state.sim.activeNodeIds, '', 'restore');
 }
 
 function togglePlay() {

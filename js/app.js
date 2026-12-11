@@ -1,6 +1,8 @@
 'use strict';
 
-const parkingScene = window.ParkingScene.createParkingScene(state, el);
+const parkingScene = window.ParkingScene
+  ? window.ParkingScene.createParkingScene(el)
+  : null;
 
 loadPreset('lengkap');
-requestAnimationFrame(parkingScene.renderParkingLoop);
+if (parkingScene) parkingScene.start();

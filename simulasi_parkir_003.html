@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulasi NFA Sistem Parkir QR Code</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/optional-scene.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ===================================================================
+         1. TOP HEADER BAR
+         =================================================================== -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">QR</div>
+        <div class="brand-title">Simulasi NFA Sistem Parkir QR Code</div>
+        <span class="brand-badge">NFA + ε-Transisi • Sistem Parkir Motor QR Code</span>
+      </div>
+
+      <div class="topbar-controls">
+        <select id="preset-select" class="select-control" aria-label="Pilih Preset NFA">
+          <option value="lengkap">1. NFA Parkir QR Lengkap (Urutan Bebas + ε)</option>
+          <option value="cepat">2. NFA Parkir Cepat (Scan QR → Bayar)</option>
+          <option value="tanpa_eps">3. NFA Uji Tanpa ε (Manual Gerbang)</option>
+        </select>
+
+        <button id="btn-open-subset" class="btn btn-violet" type="button">Subset Construction (NFA → DFA)</button>
+        <button id="btn-open-table" class="btn" type="button">Tabel Transisi &amp; 5-Tuple</button>
+        <button id="btn-auto-layout" class="btn" type="button">Auto-Layout</button>
+        <button id="btn-open-json" class="btn" type="button">Export / Import JSON</button>
+        <label class="check-pill">
+          <input id="toggle-parking-scene" type="checkbox" checked aria-controls="parking-scene-column" />
+          Visualisasi parkir
+        </label>
+      </div>
+    </header>
+
+    <!-- ===================================================================
+         2. SPLIT-SCREEN WORKSPACE
+         =================================================================== -->
+    <main id="split-workspace" class="split-workspace">
+      <!-- =================================================================
+           LEFT COLUMN (~54%): INTERACTIVE NFA GRAPH + SIMULATION TAPE DOCK
+           ================================================================= -->
+      <section class="left-column" aria-label="Diagram State NFA">
+        <div class="graph-stage" id="graph-stage">
+          <!-- Floating Tool Palette -->
+          <aside class="tool-dock" aria-label="Alat Editor Graf">
+            <button class="tool-btn active" data-tool="select" title="Pilih / Geser State (V)" type="button">
+              <svg viewBox="0 0 24 24"><path d="M5 3l14 9-7 2-3 7z"/></svg>
+              <span class="tool-key">V</span>
+            </button>
+            <button class="tool-btn" data-tool="add-state" title="Tambah State (S)" type="button">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/></svg>
+              <span class="tool-key">S</span>
+            </button>
+            <button class="tool-btn" data-tool="add-transition" title="Tambah Transisi (T)" type="button">
+              <svg viewBox="0 0 24 24"><path d="M5 19L19 5M11 5h8v8"/></svg>
+              <span class="tool-key">T</span>
+            </button>
+            <button class="tool-btn" data-tool="delete" title="Hapus State / Transisi (D)" type="button">
+              <svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
+              <span class="tool-key">D</span>
+            </button>
+            <div class="tool-sep"></div>
+            <button id="btn-fit-view" class="tool-btn" title="Paskan Tampilan Graf" type="button">
+              <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+              <span class="tool-key">FIT</span>
+            </button>
+          </aside>
+
+          <!-- Contextual Selection Inspector -->
+          <div id="selection-bar" class="inspector-bar hidden">
+            <span id="sel-type-tag" class="inspector-tag">State</span>
+
+            <div id="sel-node-controls" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <input id="sel-node-label" class="input-control" style="width:118px;" type="text" placeholder="Nama state" />
+              <label class="check-pill">
+                <input id="sel-node-initial" type="checkbox" /> Awal (q₀)
+              </label>
+              <label class="check-pill">
+                <input id="sel-node-accept" type="checkbox" /> Penerima (F)
+              </label>
+            </div>
+
+            <div id="sel-edge-controls" style="display:none; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span id="sel-edge-route" style="font-family:var(--font-mono); font-size:11px; font-weight:700;"></span>
+              <input id="sel-edge-symbols" class="input-control" style="width:155px; font-family:var(--font-mono);" type="text" placeholder="mis. scan_qr, ε" />
+              <button id="btn-insert-eps" class="btn btn-violet" type="button">+ ε</button>
+            </div>
+
+            <button id="btn-delete-selected" class="btn btn-danger" type="button">Hapus</button>
+          </div>
+
+          <!-- Bottom-Left Zoom & Animation Legend -->
+          <div class="zoom-pill">
+            <div class="pill-box">
+              <button id="btn-zoom-out" type="button" title="Perkecil">−</button>
+              <span id="zoom-label" style="font-family:var(--font-mono); font-weight:700; min-width:36px; text-align:center;">100%</span>
+              <button id="btn-zoom-in" type="button" title="Perbesar">+</button>
+            </div>
+            <div class="pill-box">
+              <span><i class="legend-dot" style="background:#0ea5e9;"></i> Aliran Input</span>
+              <span><i class="legend-dot" style="background:#8b5cf6;"></i> Gelombang ε</span>
+              <span><i class="legend-dot" style="background:#10b981;"></i> Diterima</span>
+              <span><i class="legend-dot" style="background:#ef4444;"></i> Ditolak</span>
+            </div>
+          </div>
+
+          <!-- Interactive SVG Graph Canvas -->
+          <svg id="graph-svg" width="100%" height="100%">
+            <defs>
+              <marker id="arrow-default" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#64748b" />
+              </marker>
+              <marker id="arrow-selected" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#4f46e5" />
+              </marker>
+              <marker id="arrow-epsilon" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#8b5cf6" />
+              </marker>
+            </defs>
+            <g id="viewport">
+              <g id="layer-edges"></g>
+              <g id="layer-water"></g>
+              <g id="layer-nodes"></g>
+              <g id="layer-ripples"></g>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Bottom Simulation Tape & Transport Dock -->
+        <div class="tape-dock">
+          <div class="tape-row-top">
+            <input id="tape-input" class="tape-input" type="text" value="ambil_karcis ke_keluar scan_qr bayar_2000" placeholder="Token aksi: ambil_karcis ke_keluar..." />
+            <button id="btn-tape-clear" class="btn" type="button" title="Kosongkan pita input">Kosongkan</button>
+            <div id="tape-strip" class="tape-strip" aria-label="Pita Input Simulasi"></div>
+          </div>
+
+          <div class="transport-row">
+            <div class="transport-btns">
+              <button id="btn-sim-reset" class="btn" type="button">Reset</button>
+              <button id="btn-sim-back" class="btn" type="button">◀ Mundur</button>
+              <button id="btn-sim-play" class="btn btn-primary" type="button">▶ Play</button>
+              <button id="btn-sim-step" class="btn btn-sky" type="button">Langkah ▶</button>
+              <select id="sim-speed" class="select-control" aria-label="Kecepatan Simulasi">
+                <option value="0.5">0.5x</option>
+                <option value="1" selected>1x</option>
+                <option value="1.5">1.5x</option>
+                <option value="2">2x</option>
+              </select>
+            </div>
+
+            <span id="sim-status-badge" class="status-badge status-ready">SIAP SIMULASI</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           RIGHT COLUMN (~46%): PARKING VISUALIZATION, ARTIFACTS & ACTION PAD
+           ================================================================= -->
+      <section id="parking-scene-column" class="right-column" aria-label="Visualisasi Gedung Parkir QR Code">
+        <!-- 1. High-DPI HTML5 Parking Scene Canvas -->
+        <div class="scene-card">
+          <div class="scene-header">
+            <div class="scene-header-title">
+              <span class="live-pulse"></span>
+              <span>Simulasi Visual Area Parkir Gedung</span>
+            </div>
+            <span id="scene-state-chip" class="state-chip">State: q0 (DiLuar)</span>
+          </div>
+
+          <div class="canvas-wrapper" id="canvas-wrapper">
+            <canvas id="parking-canvas"></canvas>
+          </div>
+
+          <div class="scene-caption">
+            <span id="scene-narration">Motor berada di luar gedung. Tekan <strong>ambil_karcis</strong> untuk masuk.</span>
+            <span id="scene-gate-info" style="font-family:var(--font-mono); font-size:10.5px; font-weight:700; color:var(--indigo); white-space:nowrap;">Masuk: TUTUP | Keluar: TUTUP</span>
+          </div>
+        </div>
+
+        <!-- 2. Visual Artifact Cards Strip (Karcis QR Code, Uang Rp 2.000, Kartu Tap E-Money) -->
+        <div class="artifacts-grid">
+          <!-- Card A: Karcis Kertas QR Code -->
+          <div id="card-qr" class="artifact-card dimmed">
+            <div class="artifact-top">
+              <span class="artifact-title">Karcis Kertas QR</span>
+              <span id="tag-qr" class="artifact-tag">Belum Diambil</span>
+            </div>
+            <div class="artifact-visual">
+              <svg width="112" height="44" viewBox="0 0 112 44">
+                <rect x="2" y="2" width="108" height="40" rx="5" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="3 2"/>
+                <!-- Mini QR Matrix -->
+                <rect x="9" y="7" width="30" height="30" rx="2" fill="#0f172a"/>
+                <rect x="12" y="10" width="8" height="8" fill="#ffffff"/>
+                <rect x="14" y="12" width="4" height="4" fill="#0f172a"/>
+                <rect x="28" y="10" width="8" height="8" fill="#ffffff"/>
+                <rect x="30" y="12" width="4" height="4" fill="#0f172a"/>
+                <rect x="12" y="26" width="8" height="8" fill="#ffffff"/>
+                <rect x="14" y="28" width="4" height="4" fill="#0f172a"/>
+                <rect x="23" y="21" width="4" height="4" fill="#38bdf8"/>
+                <rect x="29" y="27" width="6" height="6" fill="#ffffff"/>
+                <text x="45" y="18" font-family="monospace" font-size="8.5" font-weight="bold" fill="#0f172a">PARKIR MOTOR</text>
+                <text x="45" y="29" font-family="monospace" font-size="8" font-weight="bold" fill="#0284c7">ID #QR-2026</text>
+                <text x="45" y="38" font-family="monospace" font-size="7" fill="#64748b">TARIF Rp 2.000</text>
+              </svg>
+            </div>
+            <div id="desc-qr" class="artifact-desc">Dicetak dispenser saat motor masuk gerbang.</div>
+          </div>
+
+          <!-- Card B: Uang Tunai Rp 2.000 -->
+          <div id="card-cash" class="artifact-card dimmed">
+            <div class="artifact-top">
+              <span class="artifact-title">Uang Rp 2.000</span>
+              <span id="tag-cash" class="artifact-tag">Tunai Siap</span>
+            </div>
+            <div class="artifact-visual">
+              <svg width="112" height="44" viewBox="0 0 112 44">
+                <rect x="3" y="4" width="106" height="36" rx="5" fill="#e2e8f0" stroke="#64748b" stroke-width="1.3"/>
+                <rect x="7" y="8" width="98" height="28" rx="3" fill="#cbd5e1" stroke="#475569" stroke-width="0.8"/>
+                <circle cx="26" cy="22" r="10" fill="#94a3b8"/>
+                <text x="43" y="20" font-family="monospace" font-size="9.5" font-weight="bold" fill="#0f172a">Rp 2.000</text>
+                <text x="43" y="30" font-family="sans-serif" font-size="7" font-weight="bold" fill="#334155">DUA RIBU RUPIAH</text>
+              </svg>
+            </div>
+            <div id="desc-cash" class="artifact-desc">Opsi bayar tunai di loket gerbang keluar.</div>
+          </div>
+
+          <!-- Card C: Kartu Tap E-Money -->
+          <div id="card-tap" class="artifact-card dimmed">
+            <div class="artifact-top">
+              <span class="artifact-title">Kartu Tap E-Money</span>
+              <span id="tag-tap" class="artifact-tag">NFC Siap</span>
+            </div>
+            <div class="artifact-visual">
+              <svg width="112" height="44" viewBox="0 0 112 44">
+                <defs>
+                  <linearGradient id="emoneyGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#4f46e5"/>
+                    <stop offset="100%" stop-color="#0ea5e9"/>
+                  </linearGradient>
+                </defs>
+                <rect x="3" y="4" width="106" height="36" rx="6" fill="url(#emoneyGrad)"/>
+                <rect x="12" y="13" width="14" height="10" rx="2" fill="#fbbf24"/>
+                <!-- NFC Waves -->
+                <path d="M88 16 Q93 22 88 28" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
+                <path d="M93 13 Q100 22 93 31" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>
+                <text x="12" y="34" font-family="monospace" font-size="8" font-weight="bold" fill="#ffffff">E-PARKIR TAP</text>
+              </svg>
+            </div>
+            <div id="desc-tap" class="artifact-desc">Opsi tempel kartu non-tunai Rp 2.000.</div>
+          </div>
+        </div>
+
+        <!-- 3. Interactive Action Pad (Tombol Aksi Pengendara) -->
+        <div class="action-pad-card">
+          <div class="action-pad-header">
+            <span>Tombol Aksi Pengendara (Tambah ke Pita &amp; Jalankan NFA)</span>
+            <span style="font-family:var(--font-mono); color:var(--indigo);">Klik Aksi</span>
+          </div>
+          <div id="action-pad-grid" class="action-pad-grid"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 1: SUBSET CONSTRUCTION (NFA -> DFA)
+       ===================================================================== -->
+  <div id="modal-subset" class="modal-backdrop hidden">
+    <div class="modal-box" style="width:650px;">
+      <div class="modal-header">
+        <h3>Konstruksi Subset (Konversi ε-NFA Parkir → DFA)</h3>
+        <button id="btn-close-subset" class="btn" type="button">Tutup</button>
+      </div>
+      <p style="font-size:12px; color:var(--text-muted); line-height:1.45;">
+        Menghitung setiap himpunan bagian state yang tertutup terhadap transisi-ε mulai dari <code style="font-family:var(--font-mono);">ε-closure({q₀})</code> untuk membentuk mesin DFA deterministik yang ekuivalen.
+      </p>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+        <label class="check-pill">
+          <input id="chk-include-trap" type="checkbox" checked /> Sertakan State Jebakan Eksplisit (∅)
+        </label>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button id="btn-compute-subset" class="btn btn-primary" type="button">Hitung Tabel Subset</button>
+          <button id="btn-apply-subset" class="btn btn-sky" type="button" disabled>Terapkan DFA ke Kanvas</button>
+          <button id="btn-restore-nfa" class="btn" type="button" disabled>Kembalikan NFA Asli</button>
+        </div>
+      </div>
+      <div id="subset-table-wrap" class="table-wrap">
+        <div style="padding:12px; font-size:11.5px; color:var(--text-light);">
+          Klik <strong>Hitung Tabel Subset</strong> untuk melihat hasil konversi ε-NFA ke DFA.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 2: TABEL TRANSISI & DEFINISI FORMAL 5-TUPLE
+       ===================================================================== -->
+  <div id="modal-table" class="modal-backdrop hidden">
+    <div class="modal-box" style="width:660px;">
+      <div class="modal-header">
+        <h3>Definisi Formal 5-Tuple M = (Q, Σ, δ, q₀, F) &amp; Tabel Transisi</h3>
+        <button id="btn-close-table" class="btn" type="button">Tutup</button>
+      </div>
+      <div id="formal-tuple-box" class="tuple-box"></div>
+      <div id="transition-matrix-wrap" class="table-wrap"></div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 3: EXPORT / IMPORT JSON
+       ===================================================================== -->
+  <div id="modal-json" class="modal-backdrop hidden">
+    <div class="modal-box" style="width:560px;">
+      <div class="modal-header">
+        <h3>Export / Import Konfigurasi NFA (JSON)</h3>
+        <button id="btn-close-json" class="btn" type="button">Tutup</button>
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button id="btn-download-json" class="btn btn-primary" type="button">Unduh .json</button>
+        <button id="btn-copy-json" class="btn" type="button">Salin JSON</button>
+        <label class="btn" style="cursor:pointer;">
+          Unggah File .json
+          <input id="file-import-json" type="file" accept=".json,application/json" style="display:none;" />
+        </label>
+      </div>
+      <textarea id="json-textarea" class="json-area" spellcheck="false"></textarea>
+      <div style="display:flex; justify-content:flex-end;">
+        <button id="btn-load-json-text" class="btn btn-sky" type="button">Muat dari Teks JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL 4: TAMBAH TRANSISI BARU
+       ===================================================================== -->
+  <div id="modal-symbol" class="modal-backdrop hidden">
+    <div class="modal-box" style="width:360px;">
+      <div class="modal-header">
+        <h3 id="symbol-modal-title">Tambah Transisi NFA</h3>
+      </div>
+      <p style="font-size:12px; color:var(--text-muted);">
+        Masukkan simbol aksi dipisahkan koma. Ketik <strong>eps</strong> atau <strong>ε</strong> untuk transisi otomatis tanpa input.
+      </p>
+      <input id="symbol-modal-input" class="input-control" style="font-family:var(--font-mono);" type="text" placeholder="mis. scan_qr, bayar_2000, ε" />
+      <div style="display:flex; justify-content:flex-end; gap:6px; margin-top:4px;">
+        <button id="btn-sym-eps" class="btn btn-violet" type="button">Sisipkan ε</button>
+        <button id="btn-sym-cancel" class="btn" type="button">Batal</button>
+        <button id="btn-sym-ok" class="btn btn-primary" type="button">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-banner" class="toast-banner"></div>
+
+  <script src="js/constants.js"></script>
+  <script src="js/presets.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/dom.js"></script>
+  <script src="js/app-utils.js"></script>
+  <script src="js/simulation.js"></script>
+  <script src="js/simulation-animation.js"></script>
+  <script src="js/graph-renderer.js"></script>
+  <script src="js/parking-scene.js"></script>
+  <script src="js/graph-editor.js"></script>
+  <script src="js/tape-controls.js"></script>
+  <script src="js/preset-io.js"></script>
+  <script src="js/events.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

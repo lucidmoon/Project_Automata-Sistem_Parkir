@@ -1,0 +1,7 @@
+#parking-scene-column[hidden] {
+  display: none;
+}
+
+#split-workspace.parking-scene-hidden .left-column {
+  width: 100%;
+}
