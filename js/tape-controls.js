@@ -6,6 +6,18 @@ function syncTokensFromInput() {
   resetSimulation();
 }
 
+function appendActionToTape(token) {
+  const tokens = el.tapeInput.value.split(/[\s,]+/).map(s => s.trim()).filter(Boolean);
+  tokens.push(token);
+  el.tapeInput.value = tokens.join(' ');
+  syncTokensFromInput();
+}
+
+function clearTapeInput() {
+  el.tapeInput.value = '';
+  syncTokensFromInput();
+}
+
 function updateSimUI() {
   el.tapeStrip.innerHTML = '';
   if (state.sim.tokens.length === 0) {
@@ -74,25 +86,7 @@ function renderActionPad() {
   resetBtn.type = 'button';
   resetBtn.className = 'act-btn act-reset';
   resetBtn.dataset.actionReset = 'true';
+  resetBtn.title = 'Kosongkan pita input';
   resetBtn.textContent = '↺ Reset';
   el.actionPadGrid.appendChild(resetBtn);
-}
-
-function triggerRiderAction(token) {
-  bumpAnimGen();
-  stopPlayback();
-
-  if (state.sim.status === 'ACCEPTED' || state.sim.status === 'REJECTED') {
-    state.sim.tokens = [token];
-    el.tapeInput.value = token;
-    resetSimulation();
-    stepForward();
-    return;
-  }
-
-  const consumed = state.sim.tokens.slice(0, state.sim.index);
-  consumed.push(token);
-  state.sim.tokens = consumed;
-  el.tapeInput.value = consumed.join(' ');
-  stepForward();
 }

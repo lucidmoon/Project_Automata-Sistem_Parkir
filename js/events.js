@@ -130,9 +130,12 @@ $('btn-delete-selected').addEventListener('click', () => {
 // Header & Modals
 el.presetSelect.addEventListener('change', () => loadPreset(el.presetSelect.value));
 
-$('btn-open-subset').addEventListener('click', () => {
-  el.modalSubset.classList.remove('hidden');
-});
+const btnOpenSubset = $('btn-open-subset');
+if (btnOpenSubset) {
+  btnOpenSubset.addEventListener('click', () => {
+    el.modalSubset.classList.remove('hidden');
+  });
+}
 $('btn-close-subset').addEventListener('click', () => {
   el.modalSubset.classList.add('hidden');
 });
@@ -148,10 +151,13 @@ $('btn-close-table').addEventListener('click', () => {
   el.modalTable.classList.add('hidden');
 });
 
-$('btn-open-json').addEventListener('click', () => {
-  syncJsonExportBox();
-  el.modalJson.classList.remove('hidden');
-});
+const btnOpenJson = $('btn-open-json');
+if (btnOpenJson) {
+  btnOpenJson.addEventListener('click', () => {
+    syncJsonExportBox();
+    el.modalJson.classList.remove('hidden');
+  });
+}
 $('btn-close-json').addEventListener('click', () => {
   el.modalJson.classList.add('hidden');
 });
@@ -202,11 +208,90 @@ el.symbolModalInput.addEventListener('keydown', e => {
 });
 
 // Tape & Transport Controls
-el.tapeInput.addEventListener('input', syncTokensFromInput);
-$('btn-tape-clear').addEventListener('click', () => {
-  el.tapeInput.value = '';
-  syncTokensFromInput();
+const tapeDialog = $('tape-dialog');
+const tapeDialogLauncher = $('btn-open-tape-dialog');
+
+function bindFloatingWindowDragging(windowElement, handle, topProperty, minimumTop, minimumVisibleHeight) {
+  let drag = null;
+
+  function keepInViewport() {
+    if (windowElement.hidden) return;
+    if (!windowElement.style.left && !windowElement.style.getPropertyValue(topProperty)) return;
+
+    const bounds = windowElement.getBoundingClientRect();
+    const minTop = minimumTop();
+    const availableHeight = Math.max(0, window.innerHeight - minTop);
+    const visibleHeight = Math.min(bounds.height, Math.max(minimumVisibleHeight, availableHeight));
+    const maxTop = Math.max(minTop, window.innerHeight - visibleHeight);
+    const top = Math.max(minTop, Math.min(maxTop, bounds.top));
+    const maxLeft = Math.max(0, window.innerWidth - bounds.width);
+    if (windowElement.style.left) {
+      windowElement.style.left = `${Math.max(0, Math.min(maxLeft, bounds.left))}px`;
+    }
+    windowElement.style.setProperty(topProperty, `${top}px`);
+  }
+
+  handle.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || event.target.closest('button')) return;
+    const bounds = windowElement.getBoundingClientRect();
+    drag = {
+      pointerId: event.pointerId,
+      offsetX: event.clientX - bounds.left,
+      offsetY: event.clientY - bounds.top
+    };
+    handle.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+
+  handle.addEventListener('pointermove', event => {
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const bounds = windowElement.getBoundingClientRect();
+    const minTop = minimumTop();
+    const availableHeight = Math.max(0, window.innerHeight - minTop);
+    const visibleHeight = Math.min(bounds.height, Math.max(minimumVisibleHeight, availableHeight));
+    const maxTop = Math.max(minTop, window.innerHeight - visibleHeight);
+    const maxLeft = Math.max(0, window.innerWidth - bounds.width);
+    const left = Math.max(0, Math.min(maxLeft, event.clientX - drag.offsetX));
+    const top = Math.max(minTop, Math.min(maxTop, event.clientY - drag.offsetY));
+    windowElement.style.left = `${left}px`;
+    windowElement.style.right = 'auto';
+    windowElement.style.bottom = 'auto';
+    windowElement.style.setProperty(topProperty, `${top}px`);
+  });
+
+  const stopDragging = event => {
+    if (drag?.pointerId === event.pointerId) drag = null;
+  };
+  handle.addEventListener('pointerup', stopDragging);
+  handle.addEventListener('pointercancel', stopDragging);
+  window.addEventListener('resize', keepInViewport);
+  return keepInViewport;
+}
+
+const keepTapeDialogInViewport = bindFloatingWindowDragging(
+  tapeDialog,
+  tapeDialog.querySelector('.tape-dialog-header'),
+  '--tape-dialog-top',
+  () => 0,
+  253
+);
+
+$('btn-close-tape-dialog').addEventListener('click', () => {
+  tapeDialog.hidden = true;
+  tapeDialogLauncher.hidden = false;
+  tapeDialogLauncher.setAttribute('aria-expanded', 'false');
+  tapeDialogLauncher.focus();
 });
+tapeDialogLauncher.addEventListener('click', () => {
+  tapeDialog.hidden = false;
+  tapeDialogLauncher.hidden = true;
+  tapeDialogLauncher.setAttribute('aria-expanded', 'true');
+  keepTapeDialogInViewport();
+  $('btn-close-tape-dialog').focus();
+});
+
+el.tapeInput.addEventListener('input', syncTokensFromInput);
+$('btn-tape-clear').addEventListener('click', clearTapeInput);
 $('btn-sim-reset').addEventListener('click', resetSimulation);
 el.btnSimBack.addEventListener('click', stepBackward);
 el.btnSimPlay.addEventListener('click', togglePlay);
@@ -219,12 +304,12 @@ el.simSpeed.addEventListener('change', () => {
 el.actionPadGrid.addEventListener('click', e => {
   const resetBtn = e.target.closest('[data-action-reset]');
   if (resetBtn) {
-    resetSimulation();
+    clearTapeInput();
     return;
   }
   const actBtn = e.target.closest('[data-action-token]');
   if (actBtn) {
-    triggerRiderAction(actBtn.dataset.actionToken);
+    appendActionToTape(actBtn.dataset.actionToken);
   }
 });
 
@@ -241,12 +326,43 @@ window.addEventListener('keydown', e => {
   else if (key === 'd') setTool('delete');
 });
 
-const parkingSceneToggle = $('toggle-parking-scene');
-if (parkingSceneToggle) {
-  parkingSceneToggle.addEventListener('change', () => {
-    const visible = parkingSceneToggle.checked;
-    $('parking-scene-column').hidden = !visible;
-    $('split-workspace').classList.toggle('parking-scene-hidden', !visible);
-    if (parkingScene) parkingScene.setVisible(visible);
-  });
+const parkingWindow = $('parking-window');
+const parkingWindowLauncher = $('btn-open-parking-window');
+const parkingWindowClose = $('btn-close-parking-window');
+const keepParkingWindowInViewport = bindFloatingWindowDragging(
+  parkingWindow,
+  $('parking-window-header'),
+  '--parking-window-top',
+  () => Math.min(
+    document.querySelector('.topbar').getBoundingClientRect().bottom + 8,
+    Math.max(52, window.innerHeight - 80)
+  ),
+  180
+);
+
+function setParkingWindowOpen(isOpen) {
+  parkingWindow.hidden = !isOpen;
+  parkingWindowLauncher.setAttribute('aria-expanded', String(isOpen));
+  parkingWindowLauncher.textContent = isOpen
+    ? 'Tutup Visualisasi Parkir'
+    : 'Buka Visualisasi Parkir';
+  if (isOpen) {
+    if (!parkingWindow.style.getPropertyValue('--parking-window-top')) {
+      const topbarBottom = document.querySelector('.topbar').getBoundingClientRect().bottom;
+      parkingWindow.style.setProperty('--parking-window-top', `${Math.max(60, topbarBottom + 8)}px`);
+    }
+    keepParkingWindowInViewport();
+  }
+  if (parkingScene) parkingScene.setVisible(isOpen);
 }
+
+parkingWindowLauncher.addEventListener('click', () => {
+  const isOpening = parkingWindow.hidden;
+  setParkingWindowOpen(isOpening);
+  if (isOpening) parkingWindowClose.focus();
+  else parkingWindowLauncher.focus();
+});
+parkingWindowClose.addEventListener('click', () => {
+  setParkingWindowOpen(false);
+  parkingWindowLauncher.focus();
+});

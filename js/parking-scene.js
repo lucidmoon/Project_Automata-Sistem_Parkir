@@ -80,11 +80,11 @@ function createParkingScene(el) {
     if (hasId('q7') || hasId('KeluarSelesai')) {
       scene.targetMotoX = 0.91;
       scene.targetInGate = 0;
-      scene.targetOutGate = -Math.PI / 2;
+      scene.targetOutGate = 0;
       scene.hasTicket = true;
       scene.qrScanned = true;
       scene.isPaid = true;
-      narration = 'Verifikasi QR & pembayaran sukses! Palang keluar terbuka & motor keluar gedung (DITERIMA).';
+      narration = 'Verifikasi QR & pembayaran sukses! Motor keluar gedung dan palang keluar menutup kembali (DITERIMA).';
     } else if (hasId('q6') || hasId('Terverifikasi')) {
       scene.targetMotoX = 0.72;
       scene.targetInGate = 0;

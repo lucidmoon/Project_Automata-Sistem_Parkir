@@ -60,14 +60,16 @@
        2. TOP HEADER BAR
        ===================================================================== */
     .topbar {
-      height: 52px;
+      height: auto;
+      min-height: 52px;
       flex-shrink: 0;
       background: var(--bg-panel);
       border-bottom: 1px solid var(--border);
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      padding: 0 14px;
+      padding: 6px 14px;
       gap: 10px;
       z-index: 30;
     }
@@ -214,7 +216,7 @@
     }
 
     /* =====================================================================
-       3. SPLIT-SCREEN WORKSPACE (~54% LEFT GRAPH | ~46% RIGHT PARKING SCENE)
+       3. FULL-WIDTH GRAPH WORKSPACE
        ===================================================================== */
     .split-workspace {
       flex: 1;
@@ -225,6 +227,18 @@
     }
 
     @media (max-width: 920px) {
+      .topbar {
+        height: auto;
+        min-height: 52px;
+        flex-direction: column;
+        align-items: stretch;
+        padding: 8px 10px;
+      }
+
+      .topbar-controls {
+        justify-content: flex-start;
+      }
+
       .split-workspace {
         flex-direction: column;
         overflow-y: auto;
@@ -238,13 +252,12 @@
       }
     }
 
-    /* LEFT COLUMN: NFA GRAPH + TAPE DOCK */
+    /* NFA Graph */
     .left-column {
-      width: 54%;
+      width: 100%;
       min-width: 0;
       display: flex;
       flex-direction: column;
-      border-right: 1px solid var(--border-strong);
       background: var(--bg-panel);
     }
 
@@ -252,7 +265,6 @@
       .left-column {
         width: 100%;
         height: 540px;
-        border-right: none;
         border-bottom: 1px solid var(--border-strong);
       }
     }
@@ -514,22 +526,79 @@
     }
 
     /* =====================================================================
-       5. BOTTOM TAPE & SIMULATION TRANSPORT DOCK (LEFT COLUMN)
+       5. FLOATING TAPE & SIMULATION CONTROLS
        ===================================================================== */
-    .tape-dock {
-      flex-shrink: 0;
+    .tape-dialog {
+      position: fixed;
+      z-index: 40;
+      left: 12px;
+      bottom: 24px;
+      top: var(--tape-dialog-top, auto);
+      width: min(850px, 52.2vw);
+      min-width: min(320px, calc(100vw - 16px));
+      min-height: min(253px, calc(100vh - var(--tape-dialog-top, 0px) - 16px));
+      max-width: calc(100vw - 16px);
+      max-height: calc(100vh - var(--tape-dialog-top, 0px) - 16px);
+      resize: both;
+      overflow: auto;
       background: var(--bg-panel);
-      border-top: 1px solid var(--border);
-      padding: 9px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 10px 12px;
       display: flex;
       flex-direction: column;
       gap: 7px;
+      box-shadow: var(--shadow-lg);
+      container-name: tape-dialog;
+      container-type: inline-size;
+    }
+
+    .tape-dialog[hidden],
+    .tape-dialog-launcher[hidden] {
+      display: none;
+    }
+
+    .tape-dialog-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: move;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .tape-dialog-header h2 {
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .tape-dialog-launcher {
+      position: fixed;
+      z-index: 40;
+      left: 16px;
+      bottom: 16px;
+      box-shadow: var(--shadow-md);
+    }
+
+    @container tape-dialog (max-width: 520px) {
+      .tape-dialog-header h2,
+      .tape-dialog .action-pad-header {
+        font-size: clamp(10px, 2.4cqi, 12px);
+      }
+
+      .tape-dialog .act-btn {
+        min-width: 88px;
+        padding: 6px 7px;
+        font-size: clamp(9px, 2.2cqi, 11.5px);
+      }
     }
 
     .tape-row-top {
       display: flex;
       align-items: center;
       gap: 6px;
+      flex-wrap: wrap;
     }
 
     .tape-input {
@@ -639,23 +708,164 @@
       border: 1px solid #fca5a5;
     }
 
-    /* =====================================================================
-       6. RIGHT COLUMN: PARKING VISUALIZATION, ARTIFACT CARDS & ACTION PAD
-       ===================================================================== */
-    .right-column {
-      width: 46%;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      background: var(--bg-subtle);
-      padding: 10px 12px;
-      gap: 10px;
-      overflow-y: auto;
+    @media (max-width: 540px) {
+      .tape-dialog {
+        left: 8px;
+        bottom: 8px;
+        width: calc(100vw - 16px);
+        max-height: calc(100vh - var(--tape-dialog-top, 0px) - 16px);
+        padding: 9px;
+      }
+
+      .tape-input {
+        width: min(215px, calc(100vw - 130px));
+      }
+
+      .tape-strip {
+        flex-basis: 100%;
+      }
+
+      .transport-row {
+        align-items: flex-start;
+      }
     }
 
-    @media (max-width: 920px) {
-      .right-column {
-        width: 100%;
+    /* =====================================================================
+       6. FLOATING PARKING VISUALIZATION WINDOW
+       ===================================================================== */
+    .parking-window {
+      position: fixed;
+      z-index: 35;
+      top: var(--parking-window-top, 60px);
+      right: 2.7vw;
+      width: min(720px, 43.7vw);
+      height: min(640px, calc(100vh - var(--parking-window-top, 60px) - 68px));
+      min-width: min(320px, calc(100vw - 16px));
+      min-height: min(300px, calc(100vh - var(--parking-window-top, 60px) - 16px));
+      max-width: calc(100vw - 16px);
+      max-height: calc(100vh - var(--parking-window-top, 60px) - 16px);
+      resize: both;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      background: var(--bg-subtle);
+      box-shadow: var(--shadow-lg);
+      container-name: parking-window;
+      container-type: inline-size;
+    }
+
+    .parking-window[hidden] {
+      display: none;
+    }
+
+    .parking-window .scene-card {
+      flex: 1 1 0;
+      min-height: 0;
+    }
+
+    .parking-window .canvas-wrapper {
+      min-height: 0;
+    }
+
+    .parking-window-header {
+      cursor: move;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .scene-header-title {
+      min-width: 0;
+    }
+
+    .scene-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .scene-header-actions .btn {
+      padding: 4px 8px;
+    }
+
+    .parking-window .artifacts-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .parking-window .artifact-card {
+      min-width: 0;
+    }
+
+    .parking-window .artifact-visual svg {
+      max-width: 100%;
+      height: auto;
+    }
+
+    .parking-window .scene-caption {
+      flex-wrap: wrap;
+    }
+
+    .app-footer {
+      flex: 0 0 auto;
+      min-height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 10px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--text-light);
+      font-size: 10px;
+      text-align: center;
+      line-height: 1.3;
+    }
+
+    @container parking-window (max-width: 520px) {
+      .parking-window .scene-header-title {
+        font-size: clamp(10px, 2.8cqi, 12px);
+      }
+
+      .parking-window .state-chip {
+        font-size: clamp(8px, 2.3cqi, 10.5px);
+      }
+
+      .parking-window .artifact-title,
+      .parking-window .artifact-tag,
+      .parking-window .artifact-desc,
+      .parking-window .scene-caption {
+        font-size: clamp(9px, 2.3cqi, 11.5px);
+      }
+    }
+
+    @container parking-window (max-width: 400px) {
+      .parking-window .artifacts-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .parking-window .scene-header {
+        padding: 6px 8px;
+      }
+
+      .parking-window .scene-header-actions {
+        gap: 4px;
+      }
+    }
+
+    @media (max-width: 540px) {
+      .parking-window {
+        right: 8px;
+        width: calc(100vw - 16px);
+        min-width: min(300px, calc(100vw - 16px));
+        min-height: min(240px, calc(100vh - var(--parking-window-top, 60px) - 16px));
+        padding: 7px;
+      }
+
+      .app-footer {
+        font-size: 9px;
       }
     }
 
@@ -844,7 +1054,6 @@
       flex-direction: column;
       gap: 7px;
       flex-shrink: 0;
-      box-shadow: var(--shadow-sm);
     }
 
     .action-pad-header {

@@ -5,4 +5,7 @@ const parkingScene = window.ParkingScene
   : null;
 
 loadPreset('lengkap');
-if (parkingScene) parkingScene.start();
+if (parkingScene) {
+  parkingScene.setVisible(false);
+  parkingScene.start();
+}
