@@ -35,8 +35,8 @@ const PRESETS = {
       { id: 'q2', label: 'Terparkir',     x: 390, y: 230, isInitial: false, isAccept: false },
       { id: 'q3', label: 'AntreKeluar',   x: 535, y: 230, isInitial: false, isAccept: false },
       { id: 'q4', label: 'QRValid',       x: 680, y: 145, isInitial: false, isAccept: false },
-      { id: 'q6', label: 'Terverifikasi', x: 680, y: 315, isInitial: false, isAccept: false },
-      { id: 'q7', label: 'KeluarSelesai', x: 835, y: 230, isInitial: false, isAccept: true }
+      { id: 'q5', label: 'Terverifikasi', x: 680, y: 315, isInitial: false, isAccept: false },
+      { id: 'q6', label: 'KeluarSelesai', x: 835, y: 230, isInitial: false, isAccept: true }
     ],
     transitions: [
       { id: 'c1', from: 'q0', to: 'q1', symbols: ['ambil_karcis'] },
